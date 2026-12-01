@@ -6,14 +6,15 @@
 
 ## Как работает
 
-1. Запуск `./lampa` → окно «Подключение к серверу».
-2. Вводишь адрес (например `https://media.example.com`) → настройка всегда
-   пишется в `~/.config/lampa-linux-client/server.conf` (или в
-   `$XDG_CONFIG_HOME/lampa-linux-client/server.conf`).
+1. Запуск `./lampa` → окно «Подключение»: сервер, TorrServer URL, логин и
+   пароль (все поля, кроме сервера, необязательны).
+2. Данные пишутся в `~/.config/lampa-linux-client/config.json`
+   (`$XDG_CONFIG_HOME/lampa-linux-client/config.json`).
 3. Открывается сервер: Lampa подтягивает `lampainit.js`, балансеры и экран
    «Вход по паролю» (accsdb), как в Android-приложении.
-4. Сервер сам подставляет TorrServer (`/ts/`) и парсер — вручную ничего
-   настраивать не нужно.
+4. Указанные TorrServer URL/логин/пароль применяются к Lampa автоматически
+   (через NW.js eval); если TorrServer-поля пусты — настраивается вручную в
+   настройках Lampa.
 
 Сменить сервер:
 

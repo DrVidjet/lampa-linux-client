@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Lampa</title>
+<style>
+  html,body{margin:0;height:100%;background:#15171a;color:#e8e8e8;font:15px/1.4 system-ui,sans-serif}
+  #wrap{height:100%;display:flex;align-items:center;justify-content:center;overflow:auto}
+  .box{width:min(560px,92vw);background:#1d2024;border:1px solid #2c3137;border-radius:14px;padding:24px 28px;margin:20px 0}
+  h1{margin:0 0 4px;font-size:21px;font-weight:600}
+  p{margin:0 0 16px;color:#9aa3ad;font-size:13px}
+  label{display:block;margin:12px 0 5px;color:#b6bec8;font-size:13px}
+  input{width:100%;box-sizing:border-box;padding:10px 12px;border-radius:9px;border:1px solid #343a41;background:#121417;color:#fff;font-size:15px}
+  input:focus{outline:none;border-color:#4f8ef7}
+  .row{display:flex;gap:10px}
+  .row>div{flex:1}
+  button{margin-top:16px;width:100%;padding:11px;border:0;border-radius:9px;background:#4f8ef7;color:#fff;font-size:15px;cursor:pointer}
+  button:hover{background:#3d7ce6}
+  #err{color:#ff6b6b;font-size:13px;margin-top:8px;min-height:16px}
+  #loading{height:100%;display:flex;align-items:center;justify-content:center;color:#9aa3ad}
+  .hint{color:#6f7883;font-size:12px;margin-top:6px}
+</style>
+</head>
+<body>
+<div id="wrap" hidden>
+  <div class="box">
+    <h1>Подключение</h1>
+    <p>Введите адрес сервера Lampa / lampac. Данные TorrServer можно оставить пустыми и указать позже в настройках Lampa.</p>
+
+    <label for="server">Сервер</label>
+    <input id="server" placeholder="https://example.com" autofocus autocomplete="off" spellcheck="false">
+
+    <label for="ts">TorrServer URL</label>
+    <input id="ts" placeholder="https://example.com/ts/" autocomplete="off" spellcheck="false">
+
+    <div class="row">
+      <div>
+        <label for="login">Логин TorrServer</label>
+        <input id="login" placeholder="ts" autocomplete="off" spellcheck="false">
+      </div>
+      <div>
+        <label for="pass">Пароль TorrServer</label>
+        <input id="pass" type="password" autocomplete="off">
+      </div>
+    </div>
+    <div class="hint">Если TorrServer без пароля — оставьте логин и пароль пустыми.</div>
+
+    <button id="go">Подключиться</button>
+    <div id="err"></div>
+  </div>
+</div>
+<div id="loading">Загрузка…</div>
+<script>
+(function () {
+  var fs = null, conf = '', legacy = '';
+  try { fs = require('fs'); } catch (e) {}
+  if (window.process && window.process.env) {
+    conf = window.process.env.LAMPA_CONFIG || '';
+    legacy = window.process.env.LAMPA_SERVER_CONF || '';
+  }
+
+  function norm(u) {
+    u = (u || '').trim();
+    if (!u) return '';
+    if (!/^https?:\/\//i.test(u)) u = 'https://' + u;
+    return u.replace(/\/+$/, '') + '/';
+  }
+  function valid(u) { return /^https?:\/\/[^\/\s]+/i.test(u); }
+  function readJSON(p) { try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch (e) { return null; } }
+  function writeJSON(p, obj) { try { fs.writeFileSync(p, JSON.stringify(obj, null, 2)); } catch (e) {} }
+
+  function buildCode(cfg) {
+    var u = cfg.ts_url || '';
+    var l = cfg.ts_login || '';
+    var p = cfg.ts_password || '';
+    return "(function(){function go(){try{if(!window.Lampa||!Lampa.Storage)return false;" +
+      "var u=" + JSON.stringify(u) + ",l=" + JSON.stringify(l) + ",p=" + JSON.stringify(p) + ";" +
+      "if(u){if(l&&p){var m=u.match(/^(https?:\\/\\/)(.*)$/);if(m)u=m[1]+encodeURIComponent(l)+':'+encodeURIComponent(p)+'@'+m[2];}" +
+      "Lampa.Storage.set('torrserver_url',u);Lampa.Storage.set('torrserver_use_link','one');Lampa.Storage.set('parser_torrent_type','torrserver');}" +
+      "return true;}catch(e){return false;}}" +
+      "var n=0,t=setInterval(function(){if(go()||++n>60)clearInterval(t);},200);" +
+      "if(document.readyState!=='loading')go();})();";
+  }
+
+  function start(cfg) {
+    document.getElementById('loading').hidden = false;
+    document.getElementById('wrap').hidden = true;
+    if (window.nw && nw.Window) {
+      var win = nw.Window.open(cfg.server, {
+        width: 1600, height: 900, min_width: 1000, min_height: 560, title: 'Lampa'
+      }, function (w) {
+        function apply() {
+          if (!cfg.ts_url) return;
+          var code = buildCode(cfg);
+          try { w.eval(null, code); } catch (e) {
+            try { w.window.eval(code); } catch (e2) {}
+          }
+        }
+        try { w.on('loaded', apply); } catch (e) {}
+        try { w.on('document-end', apply); } catch (e) {}
+      });
+      try { win.on('closed', function () { nw.App.quit(); }); } catch (e) {}
+    } else {
+      location.replace(cfg.server);
+    }
+  }
+
+  var cfg = null;
+  if (conf && fs) cfg = readJSON(conf);
+  if (!cfg && legacy && fs) {
+    var s = '';
+    try { s = fs.readFileSync(legacy, 'utf8').trim(); } catch (e) {}
+    if (s) cfg = { server: s };
+  }
+  if (cfg && cfg.server && valid(cfg.server)) { cfg.server = norm(cfg.server); start(cfg); return; }
+
+  document.getElementById('loading').hidden = true;
+  document.getElementById('wrap').hidden = false;
+  var elServer = document.getElementById('server'), elTs = document.getElementById('ts');
+  var elLogin = document.getElementById('login'), elPass = document.getElementById('pass'), err = document.getElementById('err');
+
+  function connect() {
+    var s = norm(elServer.value);
+    if (!valid(s)) { err.textContent = 'Некорректный адрес сервера'; return; }
+    var ts = norm(elTs.value);
+    if (ts && !valid(ts)) { err.textContent = 'Некорректный TorrServer URL'; return; }
+    var obj = { server: s, ts_url: ts, ts_login: elLogin.value.trim(), ts_password: elPass.value };
+    if (conf && fs) writeJSON(conf, obj);
+    start(obj);
+  }
+  elServer.addEventListener('keydown', function (e) { if (e.key === 'Enter') connect(); });
+  elTs.addEventListener('keydown', function (e) { if (e.key === 'Enter') connect(); });
+  document.getElementById('go').addEventListener('click', connect);
+})();
+</script>
+</body>
+</html>
