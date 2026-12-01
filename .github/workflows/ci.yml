@@ -16,42 +16,51 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-22.04, ubuntu-24.04]
+        os: [ubuntu-24.04, ubuntu-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - name: Install deps
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends shellcheck libarchive-tools xvfb
+          sudo apt-get install -y --no-install-recommends \
+            shellcheck libarchive-tools xvfb xauth \
+            libnss3 libnspr4 libgtk-3-0 libasound2t64 libx11-xcb1 libxcb-dri3-0 \
+            libdrm2 libgbm1 libxkbcommon0 libxcomposite1 libxdamage1 libxrandr2 \
+            libatk1.0-0t64 libatk-bridge2.0-0t64 libcups2t64 libpango-1.0-0 \
+            libcairo2
       - name: Lint shell scripts
         run: shellcheck scripts/*.sh
-      - name: Build portable
-        run: ./scripts/build-portable.sh
-      - name: Test portable
-        run: ./scripts/test-portable.sh
+      - name: Build client
+        run: ./scripts/build-client.sh
+      - name: Test client
+        run: ./scripts/test-client.sh
       - name: Build AppImage
         run: ./scripts/build-appimage.sh
-      - name: Test AppImage
+      - name: Inspect AppImage
         run: |
           ./dist/Lampa-*.AppImage --appimage-extract >/dev/null
-          test -f squashfs-root/AppRun
+          test -x squashfs-root/AppRun
+          test -x squashfs-root/usr/bin/lampa
+          test -f squashfs-root/usr/bin/nwjs/lib/libffmpeg.so
       - uses: actions/upload-artifact@v4
         with:
-          name: lampa-${{ matrix.os }}
+          name: lampa-client-${{ matrix.os }}
           path: |
             dist/*.AppImage
-            lampa-portable/*.desktop
+            lampa-client/*.desktop
           if-no-files-found: error
 
   containers:
-    name: Build & test (${{ matrix.image }})
+    name: Build (${{ matrix.image }})
     strategy:
       fail-fast: false
       matrix:
         image: [debian:12, fedora:latest, archlinux:latest]
     runs-on: ubuntu-24.04
     container: ${{ matrix.image }}
+    env:
+      SKIP_SMOKE: "1"
     steps:
       - name: Install git
         run: |
@@ -66,13 +75,15 @@ jobs:
       - name: Install deps
         run: |
           if command -v apt-get >/dev/null; then
-            apt-get update && apt-get install -y --no-install-recommends curl libarchive-tools shellcheck xvfb ca-certificates
+            apt-get update && apt-get install -y --no-install-recommends curl libarchive-tools shellcheck ca-certificates
           elif command -v dnf >/dev/null; then
-            dnf install -y curl bsdtar shellcheck xorg-x11-server-Xvfb
+            dnf install -y curl bsdtar shellcheck
           elif command -v pacman >/dev/null; then
-            pacman -Sy --noconfirm curl libarchive shellcheck xorg-server-xvfb
+            pacman -Sy --noconfirm curl libarchive shellcheck
           fi
-      - name: Build portable
-        run: ./scripts/build-portable.sh
-      - name: Test portable
-        run: ./scripts/test-portable.sh
+      - name: Lint
+        run: shellcheck scripts/*.sh
+      - name: Build client
+        run: ./scripts/build-client.sh
+      - name: Test client
+        run: ./scripts/test-client.sh

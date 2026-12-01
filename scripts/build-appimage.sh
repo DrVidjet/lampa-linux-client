@@ -3,7 +3,7 @@
 # Переменные: PORTABLE, DIST, VERSION, ARCH_LABEL (x86_64|aarch64).
 set -eu
 
-PORTABLE="${PORTABLE:-$(pwd)/lampa-portable}"
+PORTABLE="${PORTABLE:-$(pwd)/lampa-client}"
 DIST="${DIST:-$(pwd)/dist}"
 VERSION="${VERSION:-1.4.1}"
 ARCH_LABEL="${ARCH_LABEL:-$(uname -m)}"
@@ -21,7 +21,6 @@ for c in "$PORTABLE/nwjs/nwjs" "$PORTABLE/nwjs/nw"; do
   [ -x "$c" ] && NW_BIN="$c" && break
 done
 [ -n "$NW_BIN" ] || { echo "ERROR: нет бинарника NW.js" >&2; exit 1; }
-NW_NAME="$(basename "$NW_BIN")"
 
 APPDIR="$DIST/AppDir"
 rm -rf "$APPDIR"
@@ -30,6 +29,7 @@ mkdir -p "$APPDIR/usr/bin"
 echo "==> AppDir"
 cp -a "$PORTABLE/nwjs" "$APPDIR/usr/bin/nwjs"
 cp -a "$PORTABLE/app"  "$APPDIR/usr/bin/app"
+cp "$PORTABLE/lampa" "$APPDIR/usr/bin/lampa"
 cp "$PORTABLE/lampa.png" "$APPDIR/lampa.png"
 cp "$PORTABLE/lampa.png" "$APPDIR/.DirIcon"
 chmod -R a+rX "$APPDIR"
@@ -38,20 +38,17 @@ cat > "$APPDIR/lampa.desktop" <<'EOF'
 [Desktop Entry]
 Type=Application
 Name=Lampa
-Comment=Онлайн-кинотеатр Lampa (NW.js)
+Comment=Клиент Lampa/lampac (NW.js)
 Exec=lampa
 Icon=lampa
 Terminal=false
 Categories=AudioVideo;Player;
 EOF
 
-cat > "$APPDIR/AppRun" <<EOF
+cat > "$APPDIR/AppRun" <<'EOF'
 #!/bin/sh
-HERE="\$(dirname "\$(readlink -f "\$0")")"
-exec "\$HERE/usr/bin/nwjs/$NW_NAME" "\$HERE/usr/bin/app" \\
-  --disable-devtools \\
-  --ozone-platform-hint=auto \\
-  "\$@"
+HERE="$(dirname "$(readlink -f "$0")")"
+exec "$HERE/usr/bin/lampa" "$@"
 EOF
 chmod +x "$APPDIR/AppRun"
 

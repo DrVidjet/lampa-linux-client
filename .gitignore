@@ -4,3 +4,4 @@ dist/
 *.AppImage
 *.tar.gz
 *.log
+lampa-client/
