@@ -21,13 +21,11 @@ echo "NW.js: $("$NW_BIN" --version 2>&1 | head -1)"
 TMP_CONF="$(mktemp -u)"
 LAMPA_CONFIG="$TMP_CONF" "$DIR/lampa" --set-server https://example.com >/dev/null
 [ -f "$TMP_CONF" ] || fail "--set-server не создал конфиг"
-python3 - "$TMP_CONF" <<'PY'
-import json,sys
-d=json.load(open(sys.argv[1]))
-assert d.get('server','').startswith('https://example.com'), d
-assert 'ts_url' in d and 'ts_login' in d and 'ts_password' in d, d
-print("--set-server: OK")
-PY
+grep -q '"server": "https://example.com"' "$TMP_CONF" || fail "--set-server: неверный server"
+grep -q '"ts_url"' "$TMP_CONF" || fail "--set-server: нет ts_url"
+grep -q '"ts_login"' "$TMP_CONF" || fail "--set-server: нет ts_login"
+grep -q '"ts_password"' "$TMP_CONF" || fail "--set-server: нет ts_password"
+echo "--set-server: OK"
 rm -f "$TMP_CONF"
 
 # в пакете не должно быть конфига (первый запуск спрашивает)

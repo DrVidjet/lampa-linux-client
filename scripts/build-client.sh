@@ -87,11 +87,8 @@ case "\${1:-}" in
     shift
     [ -n "\${1:-}" ] || { echo "usage: \$0 --set-server https://example.com" >&2; exit 2; }
     mkdir -p "\$CONFDIR"
-    python3 - "\$CONF" "\$1" <<'PY' 2>/dev/null || printf '%s\n' "\$1" > "\$CONFDIR/server.conf"
-import json,sys
-p=sys.argv[1]; u=sys.argv[2]
-open(p,'w').write(json.dumps({"server":u,"ts_url":"","ts_login":"","ts_password":""},indent=2))
-PY
+    esc=\$(printf '%s' "\$1" | sed 's/"/\\\\"/g')
+    printf '{\\n  "server": "%s",\\n  "ts_url": "",\\n  "ts_login": "",\\n  "ts_password": ""\\n}\\n' "\$esc" > "\$CONF"
     echo "Сервер: \$1"
     exit 0 ;;
 esac
