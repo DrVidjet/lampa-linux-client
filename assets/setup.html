@@ -90,6 +90,7 @@
         width: 1600, height: 900, min_width: 1000, min_height: 560, title: 'Lampa'
       }, function (w) {
         function apply() {
+          try { nw.Window.get().close(); } catch (e) {}
           if (!cfg.ts_url) return;
           var code = buildCode(cfg);
           try { w.eval(null, code); } catch (e) {
