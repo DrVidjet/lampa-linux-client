@@ -53,6 +53,15 @@ jobs:
     runs-on: ubuntu-24.04
     container: ${{ matrix.image }}
     steps:
+      - name: Install git
+        run: |
+          if command -v apt-get >/dev/null; then
+            apt-get update && apt-get install -y --no-install-recommends git ca-certificates
+          elif command -v dnf >/dev/null; then
+            dnf install -y git
+          elif command -v pacman >/dev/null; then
+            pacman -Sy --noconfirm git
+          fi
       - uses: actions/checkout@v4
       - name: Install deps
         run: |
