@@ -1,0 +1,6 @@
+build/
+lampa-portable/
+dist/
+*.AppImage
+*.tar.gz
+*.log

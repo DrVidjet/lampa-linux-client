@@ -1,0 +1,69 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags-ignore: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ubuntu:
+    name: Build & test (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends shellcheck libarchive-tools xvfb
+      - name: Lint shell scripts
+        run: shellcheck scripts/*.sh
+      - name: Build portable
+        run: ./scripts/build-portable.sh
+      - name: Test portable
+        run: ./scripts/test-portable.sh
+      - name: Build AppImage
+        run: ./scripts/build-appimage.sh
+      - name: Test AppImage
+        run: |
+          ./dist/Lampa-*.AppImage --appimage-extract >/dev/null
+          test -f squashfs-root/AppRun
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lampa-${{ matrix.os }}
+          path: |
+            dist/*.AppImage
+            lampa-portable/*.desktop
+          if-no-files-found: error
+
+  containers:
+    name: Build & test (${{ matrix.image }})
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [debian:12, fedora:latest, archlinux:latest]
+    runs-on: ubuntu-24.04
+    container: ${{ matrix.image }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install deps
+        run: |
+          if command -v apt-get >/dev/null; then
+            apt-get update && apt-get install -y --no-install-recommends curl libarchive-tools shellcheck xvfb ca-certificates
+          elif command -v dnf >/dev/null; then
+            dnf install -y curl bsdtar shellcheck xorg-x11-server-Xvfb
+          elif command -v pacman >/dev/null; then
+            pacman -Sy --noconfirm curl libarchive shellcheck xorg-server-xvfb
+          fi
+      - name: Build portable
+        run: ./scripts/build-portable.sh
+      - name: Test portable
+        run: ./scripts/test-portable.sh
